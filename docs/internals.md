@@ -18,6 +18,13 @@ it — `MutatingWrapper` delegates every real file op to that underlying wrapper
   only duck-types the streamWrapper protocol** is accepted at runtime.
 - `enable()` is **idempotent** — if the current wrapper is already a `MutatingWrapper`
   it returns early, so re-enabling won't stack wrappers on themselves.
+- A foreign wrapper may **re-register itself** after every operation on a path, which
+  would silently switch BypassFinals off (Infection's `IncludeInterceptor` does; mocks
+  then fail on `final` and the mutants count as killed). `keepOnTop()` therefore follows
+  each such operation, but never one on an open handle: that would undo a deliberate
+  `stream_wrapper_restore()`.
+- `NativeWrapper::stream_open` detects `proc_open` by a fixed call depth, so
+  `MutatingWrapper::stream_open` must call it **directly**, not through a helper method.
 
 `stream_open` modifies only for a **`rb` open of a `.php` file whose path passes
 `isPathAllowed`**: it reads the whole source, runs `modifyCode`, and — **only if the

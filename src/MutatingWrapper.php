@@ -34,8 +34,12 @@ final class MutatingWrapper
 		clearstatcache(true, $path);
 
 		$this->wrapper = $this->createUnderlyingWrapper();
-		if (!$this->wrapper->stream_open($path, $mode, $options, $openedPath)) {
-			return false;
+		try {
+			if (!$this->wrapper->stream_open($path, $mode, $options, $openedPath)) {
+				return false;
+			}
+		} finally {
+			$this->keepOnTop();
 		}
 
 		if ($mode === 'rb' && pathinfo($path, PATHINFO_EXTENSION) === 'php' && BypassFinals::isPathAllowed($path)) {
@@ -46,7 +50,7 @@ final class MutatingWrapper
 
 			$modified = BypassFinals::modifyCode($content, $path);
 			if ($modified === $content) {
-				$this->wrapper->stream_seek(0);
+				$this->wrapper->stream_seek(0, SEEK_SET);
 			} else {
 				$this->wrapper->stream_close();
 				$wrapper = new NativeWrapper;
@@ -67,7 +71,11 @@ final class MutatingWrapper
 	public function dir_opendir(string $path, int $options): bool
 	{
 		$this->wrapper = $this->createUnderlyingWrapper();
-		return $this->wrapper->dir_opendir($path, $options);
+		try {
+			return $this->wrapper->dir_opendir($path, $options);
+		} finally {
+			$this->keepOnTop();
+		}
 	}
 
 
@@ -89,8 +97,27 @@ final class MutatingWrapper
 	public function __call(string $method, array $args): mixed
 	{
 		$wrapper = $this->wrapper ?? $this->createUnderlyingWrapper();
-		return method_exists($wrapper, $method)
-			? $wrapper->$method(...$args)
-			: false;
+		try {
+			return method_exists($wrapper, $method)
+				? $wrapper->$method(...$args)
+				: false;
+		} finally {
+			if (!$this->wrapper) { // operation on a path, not on an open handle
+				$this->keepOnTop();
+			}
+		}
+	}
+
+
+	/**
+	 * Puts itself back on top of a foreign wrapper that registers itself again after each
+	 * operation on a path, as Infection's IncludeInterceptor does.
+	 */
+	private function keepOnTop(): void
+	{
+		if (self::$underlyingWrapperClass !== NativeWrapper::class) {
+			stream_wrapper_unregister(NativeWrapper::Protocol);
+			stream_wrapper_register(NativeWrapper::Protocol, self::class);
+		}
 	}
 }
