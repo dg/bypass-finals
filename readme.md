@@ -64,6 +64,15 @@ DG\BypassFinals::allowPaths([
 Or, conversely, you can specify which paths not to search using `DG\BypassFinals::denyPaths()`.
 This gives you finer control and can solve issues with certain frameworks and libraries.
 
+A path matched by `denyPaths()` is never modified, even if it also matches `allowPaths()`. So to modify only a part
+of a directory, do not deny the whole directory, just allow that part:
+
+```php
+DG\BypassFinals::allowPaths([
+	'*/src/Mapper/*', // nothing else is modified
+]);
+```
+
 Enhance performance by caching transformed files (the directory is created automatically):
 
 ```php
