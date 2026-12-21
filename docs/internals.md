@@ -39,6 +39,14 @@ reach code that never enabled BypassFinals. The cache is shared by every process
 php-fpm pool, by php-cgi processes running at once on Windows (parallel Tester runs),
 and across runs by `opcache.file_cache`.
 
+The exception is the CLI with `opcache.validate_timestamps` on and
+`opcache.enable_file_override` off. Its shared memory belongs to the process, so `enable()`
+only invalidates what the process cached before the wrapper was installed. A script opened
+through the wrapper is cached in that memory, modified, but opcache neither writes it to
+`opcache.file_cache` nor reads the file cache for it, so other processes never see modified
+code and the process never gets the original from them. Without the timestamp check, opcache
+does read the file cache past the wrapper, so it is switched off as everywhere else.
+
 ## Token removal has non-obvious rules
 
 `removeTokens` tokenizes (`token_get_all(..., TOKEN_PARSE)`; a `CompileError` — which
