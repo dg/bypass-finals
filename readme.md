@@ -41,7 +41,10 @@ to ensure all classes are processed before they are used.
 
 The method also switches off OPcache for the current process. A script that OPcache has already cached
 would otherwise be served without the file being read, so its keywords would stay in place, and the modified
-code would get into the cache shared with other processes.
+code would get into the cache shared with other processes. On the command line, with `opcache.validate_timestamps`
+on and `opcache.enable_file_override` off, OPcache stays on: the process keeps its own cache, the scripts it cached
+before are compiled again through the wrapper, and OPcache neither reads the shared `opcache.file_cache` past the
+wrapper nor writes the modified code to it.
 
 The `final` keyword is removed from classes and methods as well as from properties
 and property hooks introduced in PHP 8.4. Note that final internal PHP classes

@@ -64,7 +64,14 @@ final class BypassFinals
 		}
 
 		// opcache serves a script it has cached without opening the file, past the wrapper
-		ini_set('opcache.enable', '0');
+		if (self::opcacheIsProcessLocal()) {
+			// what this process cached before the wrapper was installed is compiled again through it
+			foreach (opcache_get_status(true)['scripts'] ?? [] as $script) {
+				opcache_invalidate($script['full_path'], true);
+			}
+		} else {
+			ini_set('opcache.enable', '0');
+		}
 
 		// Set up the custom stream wrapper for code modification
 		MutatingWrapper::$underlyingWrapperClass = $wrapper
@@ -72,6 +79,20 @@ final class BypassFinals
 			: NativeWrapper::class;
 		stream_wrapper_unregister(NativeWrapper::Protocol);
 		stream_wrapper_register(NativeWrapper::Protocol, MutatingWrapper::class);
+	}
+
+
+	/**
+	 * Whether opcache can stay on: a CLI process keeps its own cache, and with timestamps validated and file functions
+	 * not overridden, opcache neither reads the shared file cache past the wrapper nor writes modified code to it.
+	 */
+	private static function opcacheIsProcessLocal(): bool
+	{
+		return PHP_SAPI === 'cli'
+			&& function_exists('opcache_get_status')
+			&& ini_get('opcache.enable_cli')
+			&& ini_get('opcache.validate_timestamps')
+			&& !ini_get('opcache.enable_file_override');
 	}
 
 
