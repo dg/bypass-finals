@@ -27,6 +27,14 @@ composer require dg/bypass-finals --dev
 
  <!---->
 
+Supported Versions
+------------------
+
+Version **1.11** is supported. Versions 1.10 and older have reached their end of support
+and receive no further fixes.
+
+ <!---->
+
 Usage
 -----
 
